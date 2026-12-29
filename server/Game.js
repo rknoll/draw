@@ -22,7 +22,7 @@ export default class {
   currentPlayer = '';
   currentCandidates = [];
   guessed = new Set();
-  round = 0;
+  nextPlayerIndex = 0;
   started = false;
   roundTimer = null;
   roundTime = 0;
@@ -98,8 +98,11 @@ export default class {
   }
 
   leave(player) {
+    const index = this.players.findIndex((p) => p.id === player.id);
+    if (index === -1) return false;
     this.guessed.delete(player.id);
-    this.players = this.players.filter((p) => p.id !== player.id);
+    this.players.splice(index, 1);
+    if (index < this.nextPlayerIndex) --this.nextPlayerIndex;
     if (this.history) this.history.addEvent('leave', { id: player.id });
 
     if (!this.players.length) {
@@ -120,7 +123,7 @@ export default class {
   }
 
   nextPlayer() {
-    return this.players[this.round % this.players.length];
+    return this.players[this.nextPlayerIndex % this.players.length];
   }
 
   nextRound(meta) {
@@ -186,7 +189,8 @@ export default class {
     this.currentCandidates = this.getShuffledCandidates();
 
     player.socket.emit(protocol.SELECT_WORD, { words: this.currentCandidates });
-    ++this.round;
+    // Wrap only when picking a player so a new arrival can still draw after the last player.
+    this.nextPlayerIndex = (this.nextPlayerIndex % this.players.length) + 1;
     if (this.selectTimer) clearTimeout(this.selectTimer);
     this.selectTimer = setTimeout(() => this.nextRound({
       reason: 'SKIPPED',
@@ -345,7 +349,7 @@ export default class {
     const points = this.points();
     this.words = new Set();
     this.started = false;
-    this.round = 0;
+    this.nextPlayerIndex = 0;
     this.commands = [{
       command: {
         type: 'over',
@@ -385,7 +389,7 @@ export default class {
   reset() {
     this.words = new Set();
     this.started = false;
-    this.round = 0;
+    this.nextPlayerIndex = 0;
     this.commands = [];
     this.currentWord = '';
     this.currentWordEncoded = '';
